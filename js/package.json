@@ -1,6 +1,6 @@
 {
   "name": "frenchephemeris",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "French Ephemeris for JavaScript: NASA JPL planetary positions, houses, ayanamsas, fixed stars and charts from Mars, in WebAssembly",
   "type": "module",
   "main": "./index.js",

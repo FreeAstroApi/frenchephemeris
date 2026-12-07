@@ -102,7 +102,7 @@ fn delta_t_vs_swiss() {
     for c in f["swe_deltat"].as_array().unwrap() {
         let (y, jd, s) = (c["year"].as_f64().unwrap(), c["jd"].as_f64().unwrap(), c["swe"].as_f64().unwrap());
         let d = delta_t_seconds(jd);
-        let k = delta_t_seconds_with(jd, &DeltaTModel::SWISS_COMPAT);
+        let k = delta_t_seconds_with(jd, &DeltaTModel::SWISS2_COMPAT);
         if (y as i64) % 100 == 99 || (y as i64) % 100 == 9 {
             eprintln!("{y:6.0} {s:9.3} {d:9.3} {:+9.3} {:+9.3}", d - s, k - s);
         }
@@ -116,7 +116,7 @@ fn delta_t_vs_swiss() {
             assert!((k - s).abs() < 0.35, "1800-1950 compat within 0.35 s, year {y}");
         }
     }
-    eprintln!("SWISS_COMPAT max |dT - swe(in chart)| before 1800: {worst_compat:.4} s");
+    eprintln!("SWISS2_COMPAT max |dT - swe(in chart)| before 1800: {worst_compat:.4} s");
     assert!(worst_compat < 0.02);
 }
 
@@ -140,12 +140,12 @@ fn delta_t_sanity() {
 fn delta_t_report() {
     require_oracle!("time/time.json");
     let f = oracle();
-    println!("| year | swe 2.10 (s) | FE default (s) | default − swe (s) | Moon Δλ (\") | SWISS_COMPAT − swe (s) |");
+    println!("| year | swe 2.10 (s) | FE default (s) | default − swe (s) | Moon Δλ (\") | SWISS2_COMPAT − swe (s) |");
     println!("|---:|---:|---:|---:|---:|---:|");
     for c in f["swe_deltat"].as_array().unwrap() {
         let (y, jd, s) = (c["year"].as_f64().unwrap(), c["jd"].as_f64().unwrap(), c["swe"].as_f64().unwrap());
         let d = delta_t_seconds(jd);
-        let k = delta_t_seconds_with(jd, &DeltaTModel::SWISS_COMPAT);
+        let k = delta_t_seconds_with(jd, &DeltaTModel::SWISS2_COMPAT);
         println!(
             "| {y:.0} | {s:.3} | {d:.3} | {:+.3} | {:+.2} | {:+.3} |",
             d - s,
@@ -153,4 +153,50 @@ fn delta_t_report() {
             k - s
         );
     }
+}
+
+/// `DeltaTModel::HORIZONS` (= `SWISS_COMPAT`, Swiss Ephemeris 3.00) against Delta T published
+/// by JPL Horizons, −9999 … 1950 (fixtures/time/gen_horizons_deltat.py; public JPL data).
+#[test]
+fn delta_t_vs_horizons() {
+    let p = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/time/horizons_deltat.txt");
+    let txt = std::fs::read_to_string(p).unwrap();
+    let mut n = 0;
+    let mut worst: (f64, f64) = (0.0, 0.0);
+    for line in txt.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
+        let mut it = line.split_whitespace().map(|v| v.parse::<f64>().unwrap());
+        let (jd, hz) = (it.next().unwrap(), it.next().unwrap());
+        let d = delta_t_seconds_with(jd, &DeltaTModel::HORIZONS) - hz;
+        if d.abs() > worst.0.abs() {
+            worst = (d, jd);
+        }
+        n += 1;
+    }
+    eprintln!("HORIZONS vs JPL Horizons: {n} epochs, worst {:+.4} s at JD {}", worst.0, worst.1);
+    assert!(n > 60);
+    assert!(worst.0.abs() < 0.05, "worst {worst:?}");
+    assert_eq!(DeltaTModel::SWISS_COMPAT, DeltaTModel::HORIZONS);
+}
+
+#[test]
+fn horizons_model_is_continuous() {
+    let m = DeltaTModel::HORIZONS;
+    let (j0, j1) = delta_t_observed_range();
+    let j1950 = julday(1950, 1, 1, 0.0, Calendar::Gregorian);
+    for &j in &[j0, j1, j1950] {
+        let (a, b) = (delta_t_seconds_with(j - 1e-6, &m), delta_t_seconds_with(j + 1e-6, &m));
+        // ≤ 0.001 s: the published spline coefficients are rounded to 0.001 s, so knots (1950.0
+        // falls on one with the calendar-year argument) carry steps of that size.
+        assert!((a - b).abs() < 1.5e-3, "jump at {j}: {a} {b}");
+    }
+    // At the Gregorian reform (1582-10-15) the calendar-year argument jumps by 0.03 year, so
+    // Delta T steps by 0.047 s (Moon 0.007″). Horizons shows no such step there; its exact
+    // argument convention near 1582 is not documented. The fixture's worst case (0.040 s) is here.
+    let jgreg = 2_299_160.5;
+    let (a, b) = (delta_t_seconds_with(jgreg - 1e-6, &m), delta_t_seconds_with(jgreg + 1e-6, &m));
+    assert!((a - b).abs() < 0.06, "step at 1582: {a} {b}");
+    // Spline / long-term formula join at -720 (Julian 1 Jan): Horizons itself joins within ~0.4 s.
+    let jm720 = julday(-720, 1, 1, 0.0, Calendar::Julian);
+    let (a, b) = (delta_t_seconds_with(jm720 - 1e-6, &m), delta_t_seconds_with(jm720 + 1e-6, &m));
+    assert!((a - b).abs() < 1.0, "join at -720: {a} {b}");
 }

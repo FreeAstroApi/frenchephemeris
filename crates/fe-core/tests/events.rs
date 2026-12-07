@@ -454,14 +454,14 @@ fn rise_set_vs_horizons() {
 }
 
 /// Long-range rise/set/transit (years 0–1900) with the Swiss-documented long-term sidereal time
-/// and the Swiss-compatible ΔT (`EngineConfig::SWISS_TIME`): no ST or ΔT correction applied.
+/// and the Swiss-compatible ΔT (`EngineConfig::SWISS2_TIME`): no ST or ΔT correction applied.
 #[test]
 fn long_range_rise_set_swiss_time() {
     require_oracle!("events/events.json");
     let Some(path) = pack_path() else { return };
     let e = Engine::with_config(
         fe_core::pack::Pack::open(&path).unwrap(),
-        fe_core::context::EngineConfig::SWISS_TIME,
+        fe_core::context::EngineConfig::SWISS2_TIME,
     );
     let fx = fixture("events.json");
     let mut st = Stats::default();

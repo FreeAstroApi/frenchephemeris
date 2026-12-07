@@ -338,7 +338,7 @@ fn gauquelin_sector_and_dated_houses() {
         eprintln!("SKIP: no FEPK pack found (set FE_PACK)");
         return;
     };
-    let eng = Engine::with_config(fe_core::pack::Pack::open(&p).unwrap(), EngineConfig::SWISS_TIME);
+    let eng = Engine::with_config(fe_core::pack::Pack::open(&p).unwrap(), EngineConfig::SWISS2_TIME);
     let fx = load("gauquelin.json");
     let mut worst: BTreeMap<i64, (f64, String)> = BTreeMap::new();
     for r in fx["sectors"].as_array().unwrap() {
@@ -422,7 +422,7 @@ fn sidereal_projection_houses() {
         eprintln!("SKIP: no FEPK pack found (set FE_PACK)");
         return;
     };
-    let eng = Engine::with_config(fe_core::pack::Pack::open(&p).unwrap(), EngineConfig::SWISS_TIME);
+    let eng = Engine::with_config(fe_core::pack::Pack::open(&p).unwrap(), EngineConfig::SWISS2_TIME);
     let fx = load("houses_sidereal.json");
     let mut worst: BTreeMap<i64, (f64, String)> = BTreeMap::new();
     for r in fx["rows"].as_array().unwrap() {

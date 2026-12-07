@@ -26,7 +26,7 @@ fn engine() -> Option<Engine> {
     });
     match p.filter(|p| p.exists()) {
         Some(p) => {
-            Some(Engine::with_config(fe_core::pack::Pack::open(&p).unwrap(), EngineConfig::SWISS_TIME))
+            Some(Engine::with_config(fe_core::pack::Pack::open(&p).unwrap(), EngineConfig::SWISS2_TIME))
         }
         None => {
             eprintln!("SKIP: no FEPK pack found (set FE_PACK)");

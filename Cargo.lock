@@ -22,7 +22,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "fe-core"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "memmap2",
  "serde",
@@ -32,7 +32,7 @@ dependencies = [
 
 [[package]]
 name = "fe-py"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "fe-core",
  "numpy",
@@ -41,7 +41,7 @@ dependencies = [
 
 [[package]]
 name = "fe-wasm"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "fe-core",
  "wasm-bindgen",

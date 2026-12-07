@@ -29,7 +29,7 @@ fn pack_path() -> Option<PathBuf> {
 
 fn engine() -> Option<Engine> {
     match pack_path() {
-        Some(p) => Some(Engine::with_config(Pack::open(&p).expect("pack"), EngineConfig::SWISS_DELTA_T)),
+        Some(p) => Some(Engine::with_config(Pack::open(&p).expect("pack"), EngineConfig::SWISS2_DELTA_T)),
         None => {
             eprintln!("SKIP: no FEPK pack found (set FE_PACK)");
             None

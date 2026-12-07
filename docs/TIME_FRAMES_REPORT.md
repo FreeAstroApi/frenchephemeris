@@ -171,6 +171,45 @@ Summary:
 - **1955–2022:** both use observed data. They agree to ≤ 0.07 s, and to ≤ 0.02 s at most dates.
 - **After 2023:** both are predictions or extrapolations. The difference is +0.2 to +0.6 s in 2026–2028 (Swiss's predictions are stale), +1.9 s at 2100, and +46 s at 2300–2400. That is at most 0.007° of Moon longitude. `SWISS_COMPAT` does not reproduce Swiss after 1955.
 
+### Swiss Ephemeris 3.00 and JPL Horizons (`DeltaTModel::HORIZONS`, 2026-12-07)
+
+Swiss Ephemeris 3.00 (released 2026-12-04; release notes and `swephprg3` §29.3, read as public
+documentation only) replaced its Delta T before 1962 with the sources JPL Horizons uses and
+states agreement with Horizons to 0.2 s at −10000 and better than 0.0001 s from −720 on. Its
+values from 1962 to 2020 are unchanged. Horizons documents (manual, "Universal Time (TDB -> UT
+Conversion)") the formula 65.62 + 31.351922682·T² s before 721 BC (T in Julian centuries from
+1825) and Stephenson/Morrison from 721 BC to 1962. It does not document the year argument or
+the tidal correction, so these were measured black-box against Horizons' quantity 30
+(`tests/fixtures/time/gen_horizons_deltat.py`, 69 epochs −9999 … 1950, public JPL data):
+
+| choice | max |FE − Horizons| |
+|---|---:|
+| Addendum 2020 spline, decimal Gregorian year, no ṅ correction | 75 s (at −720) |
+| … corrected from ṅ −25.85 (FE's `SMH_LUNAR_NDOT`) to −25.936 | 42 s |
+| … corrected from ṅ −25.82, u = (Y − 1955.5)/100, decimal Gregorian year | 0.35 s |
+| … same, **calendar year** (Julian calendar before 1582-10-15) as the spline argument | **0.040 s** |
+
+The last row is `DeltaTSpline::Horizons2020` / `DeltaTModel::HORIZONS` (ṅ = DE441). The
+correction −0.91072·Δṅ·u² with u from 1955.5 is the one given by van Gent ("Delta T: Modern
+values", retrieved 2026-12-07), the page Swiss 3 cites for its tidal adjustment; ṅ = −25.82 is
+the value that reproduces Horizons. The worst residual (0.040 s) is next to the Gregorian
+reform, where the calendar-year argument steps by 0.03 year (0.047 s); Horizons shows no step
+there. Moon effect ≤ 0.007″.
+
+`DeltaTModel::SWISS_COMPAT` is now `HORIZONS`. From 1955 it uses the observed values, as Swiss
+3 does (its 1962–2020 values did not change; Horizons stays on the spline to 1962, ≤ 0.68 s
+above the observations in 1955–1962). Swiss 3's prediction after 2027 is still not reproduced
+(no published formula). The Swiss 2.10 model is `SWISS2_COMPAT`, and the Swiss 2.10 oracle
+tests use it (`EngineConfig::SWISS2_DELTA_T` / `SWISS2_TIME`).
+
+Open point: FE's own default (`DEFAULT`, FE-DT/2) corrects the Addendum 2020 spline from
+ṅ = −25.85; Horizons implies −25.82. The defaults differ by 19 s at −720 and 10 s at year 1
+(Moon 3″ / 1.5″). Not changed here: a change to the default needs its own decision.
+
+Not changed here either: the long-term sidereal time (`frames::LONG_TERM_ST_DELTA_T`, §7.1)
+still follows Swiss 2.10. Swiss 3 now computes its 1850/2050 join offsets at run time; check
+that against a Swiss 3 `swetest` before changing it.
+
 ## 3. TDB − TT
 
 Fairhead & Bretagnon (1990) series with the JPL-mass adjustments of SOFA/ERFA `dtdb`,
@@ -420,7 +459,9 @@ Code: `utc.rs`, `extras.rs`, `time.rs` (`DeltaTModel::user_seconds`), `context.r
 2027-06-28, SHA-256 `6cb6f5d4…68d7`), 28 entries 1972-01-01 … 2017-01-01 (37 s), embedded in
 `utc::LEAP_SECONDS` with the citation. Semantics as documented by Swiss (§9.2–9.3): UT1 before
 1972; TT = UTC + (TAI − UTC) + 32.184 s from 1972; time treated as UT1 when
-ΔT − (TAI − UTC) − 32.184 s > 1 s (an unknown future leap second); 23:59:60.x accepted only on
+ΔT − (TAI − UTC) − 32.184 s > 1 s (an unknown future leap second) — rule removed 2026-12-07:
+the CGPM decided in 2026 that there will be no more leap seconds, and Swiss 3.00 dropped it, so
+UTC is TT − 69.184 s at every date from 2017; 23:59:60.x accepted only on
 leap-second days (error otherwise, like the oracle); `jdet_to_utc` returns 60.x inside a leap
 second; `utc_time_zone` carries a leap second through unchanged.
 

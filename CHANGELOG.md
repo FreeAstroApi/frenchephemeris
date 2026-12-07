@@ -3,6 +3,25 @@
 All notable changes to FrenchEphemeris are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 1.6.0 — 2026-12-07
+
+### Changed
+- **Swiss-compatible Delta T now follows Swiss Ephemeris 3.00** (released 2026-12-04), which
+  takes JPL Horizons' Delta T: the Addendum 2020 spline (calendar-year argument) from −720,
+  the Horizons formula 65.62 + 31.351922682·T² s before −720, both corrected from
+  ṅ = −25.82 to the DE441 Moon (−25.936″/cy²). New `DeltaTModel::HORIZONS`, which
+  `SWISS_COMPAT`, `EngineConfig::SWISS_DELTA_T`/`SWISS_TIME`, `swiss_delta_t=True` and the
+  JavaScript package now use. It reproduces Horizons to 0.04 s over −9999 … 1950. Charts
+  move only before about 1700: Delta T changes by up to about 3 minutes between 720 BCE and
+  1300 CE (Moon up to about 1.7′), and by much more before 720 BCE. From 1955 nothing changes.
+  The Swiss Ephemeris 2.10 model stays available as `DeltaTModel::SWISS2_COMPAT` and
+  `EngineConfig::SWISS2_DELTA_T`/`SWISS2_TIME`.
+- **No future leap seconds.** The CGPM decided in 2026 that no more leap seconds will be
+  inserted. `utc_to_jd` / `jdet_to_utc` no longer treat a time as UT1 once
+  ΔT − (TAI − UTC) − 32.184 s exceeds 1 s (the Swiss Ephemeris 2 rule for an unknown future
+  leap second): UTC is TT − 69.184 s at every date from 2017, as in Swiss Ephemeris 3.00.
+  Future UTC inputs move by DUT1 (over 1 s from about 2031, several seconds by 2050).
+
 ## 1.5.0 — 2026-10-31
 
 ### Added

@@ -32,7 +32,7 @@ fn engine() -> Option<Engine> {
     ];
     let p = std::env::var("FE_PACK").map(PathBuf::from).ok().filter(|p| p.exists());
     let p = p.or_else(|| dirs.iter().map(|d| d.join(name)).find(|p| p.exists()))?;
-    Some(Engine::with_config(Pack::open(&p).ok()?, EngineConfig::SWISS_TIME))
+    Some(Engine::with_config(Pack::open(&p).ok()?, EngineConfig::SWISS2_TIME))
 }
 
 fn era(jd: f64) -> usize {

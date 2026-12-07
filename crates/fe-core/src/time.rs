@@ -93,7 +93,21 @@ pub enum DeltaTSpline {
     Smh2016,
     /// Morrison, Stephenson, Hohenkerk & Zawilski 2021, Addendum 2020, Table S15.2020 (−720 … 2019).
     Smh2020,
+    /// The JPL Horizons convention (Horizons manual, "Universal Time (TDB -> UT Conversion)"):
+    /// the Addendum 2020 spline with the calendar year as argument (Julian calendar before
+    /// 1582-10-15), and before −720 the Horizons formula 65.62 + 31.351922682·T² s
+    /// (T = Julian centuries from JD 2387627.5, 1825-01-01 0h). Both parts refer to
+    /// ṅ = −25.82″/cy² (`HORIZONS_REF_NDOT`); the tidal correction uses u = (Y − 1955.5)/100
+    /// (van Gent, "Delta T: Modern values"). With ṅ = DE441 this reproduces Horizons'
+    /// Delta T to 0.04 s over −9999 … 1950 (`tests/time.rs`, `fixtures/time/horizons_deltat.txt`).
+    /// Swiss Ephemeris 3.00 documents the same sources and states agreement with Horizons.
+    Horizons2020,
 }
+
+/// Lunar tidal acceleration (″/cy²) that the Horizons convention's spline and long-term formula
+/// refer to: the value with which `DeltaTModel::HORIZONS` (ṅ = DE441) reproduces Horizons'
+/// published Delta T (black-box JPL Horizons API, 2026-12-07).
+pub const HORIZONS_REF_NDOT: f64 = -25.82;
 
 /// Delta T model selection.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -118,13 +132,23 @@ impl DeltaTModel {
     /// observations must be consistent with the lunar ephemeris it is applied to).
     pub const DEFAULT: DeltaTModel =
         DeltaTModel { spline: DeltaTSpline::Smh2020, lunar_ndot: DE441_LUNAR_NDOT, user_seconds: None };
-    /// Matches what Swiss Ephemeris 2.10 charts use: SMH 2016 spline corrected to the
-    /// DE441 tidal acceleration. Swiss applies the ṅ of the data file covering the date —
-    /// −25.936 (DE441) before 1800, −25.80 (DE431) after — so this agrees with Swiss's
+    /// JPL Horizons' Delta T before 1955 (`DeltaTSpline::Horizons2020`), corrected to the DE441
+    /// Moon; observed values from 1955 and FE's own predictions after them, as in `DEFAULT`.
+    pub const HORIZONS: DeltaTModel =
+        DeltaTModel { spline: DeltaTSpline::Horizons2020, lunar_ndot: DE441_LUNAR_NDOT, user_seconds: None };
+    /// What current Swiss Ephemeris (3.00, December 2026) charts use: its release notes give
+    /// the Addendum 2020 for −720 … 1962 and the Horizons formula before −720, and state
+    /// agreement with Horizons to 0.2 s at −10000 and better than 0.0001 s from −720 on; from
+    /// 1955 Swiss uses observed values (its 1962–2020 values are unchanged from 2.10). This is
+    /// `HORIZONS`. Swiss's post-2027 extrapolation is not reproduced (it matches no published
+    /// formula; FE keeps its own).
+    pub const SWISS_COMPAT: DeltaTModel = DeltaTModel::HORIZONS;
+    /// What Swiss Ephemeris 2.10 charts use: SMH 2016 spline corrected to the
+    /// DE441 tidal acceleration. Swiss 2.10 applies the ṅ of the data file covering the date —
+    /// −25.936 (DE441) before 1800, −25.80 (DE431) after — so this agrees with Swiss 2.10's
     /// in-chart Delta T to ~0.01 s before 1800 and ≤ 0.3 s in 1800–1955 (Moon ≤ 0.15″).
-    /// From 1955 on both use observed values; Swiss's post-2026 predictions are not
-    /// reproduced (they match no published formula).
-    pub const SWISS_COMPAT: DeltaTModel =
+    /// From 1955 on both use observed values.
+    pub const SWISS2_COMPAT: DeltaTModel =
         DeltaTModel { spline: DeltaTSpline::Smh2016, lunar_ndot: DE441_LUNAR_NDOT, user_seconds: None };
 }
 
@@ -146,8 +170,33 @@ const BLEND_START_YEAR: f64 = 1950.0;
 fn spline_table(s: DeltaTSpline) -> &'static [tables::SplineRow] {
     match s {
         DeltaTSpline::Smh2016 => &tables::SMH2016,
-        DeltaTSpline::Smh2020 => &tables::SMH2020,
+        DeltaTSpline::Smh2020 | DeltaTSpline::Horizons2020 => &tables::SMH2020,
     }
+}
+
+/// Calendar year with its fraction elapsed (Julian calendar before 1582-10-15, Gregorian
+/// after): the argument of the Horizons convention.
+fn calendar_year(jd: f64) -> f64 {
+    let cal = if jd >= 2_299_160.5 { Calendar::Gregorian } else { Calendar::Julian };
+    let (y, _, _, _) = revjul(jd, cal);
+    let j0 = julday(y, 1, 1, 0.0, cal);
+    let j1 = julday(y + 1, 1, 1, 0.0, cal);
+    y as f64 + (jd - j0) / (j1 - j0)
+}
+
+/// Horizons long-term formula (before −720), s; T in Julian centuries from 1825-01-01 0h.
+fn horizons_long_term(jd: f64) -> f64 {
+    let t = (jd - 2_387_627.5) / 36525.0;
+    65.62 + 31.351922682 * t * t
+}
+
+/// Horizons convention at JD (UT), ṅ-corrected (see `DeltaTSpline::Horizons2020`).
+fn historical_horizons(jd: f64, m: &DeltaTModel) -> f64 {
+    let y = calendar_year(jd);
+    let base =
+        if y >= tables::SMH2020[0].0 { eval_spline(&tables::SMH2020, y) } else { horizons_long_term(jd) };
+    let u = (y - 1955.5) / 100.0;
+    base - 0.91072 * (m.lunar_ndot - HORIZONS_REF_NDOT) * u * u
 }
 
 fn eval_spline(tab: &[tables::SplineRow], y: f64) -> f64 {
@@ -171,8 +220,12 @@ pub fn tidal_correction_seconds(jd_ut: f64, ndot_from: f64, ndot_to: f64) -> f64
     -0.91072 * (ndot_to - ndot_from) * u * u
 }
 
-/// Historical (spline / long-term) part at decimal year `y`, ṅ-corrected.
-fn historical(y: f64, m: &DeltaTModel) -> f64 {
+/// Historical (spline / long-term) part at JD (UT), ṅ-corrected.
+fn historical(jd: f64, m: &DeltaTModel) -> f64 {
+    if m.spline == DeltaTSpline::Horizons2020 {
+        return historical_horizons(jd, m);
+    }
+    let y = decimal_year(jd);
     let tab = spline_table(m.spline);
     let k_first = tab[0].0;
     let base = if y >= k_first {
@@ -223,11 +276,11 @@ pub fn delta_t_seconds_with(jd_ut: f64, m: &DeltaTModel) -> f64 {
         return v_last + v * tau + FUTURE_QUADRATIC * tau * tau;
     }
     let y = decimal_year(jd_ut);
-    let h = historical(y, m);
+    let h = historical(jd_ut, m);
     if y > BLEND_START_YEAR {
         let y1 = decimal_year(j_first);
         let w = (y - BLEND_START_YEAR) / (y1 - BLEND_START_YEAR);
-        h + w * (v_first - historical(y1, m))
+        h + w * (v_first - historical(j_first, m))
     } else {
         h
     }

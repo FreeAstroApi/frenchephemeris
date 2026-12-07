@@ -311,16 +311,26 @@ pub struct EngineConfig {
 impl EngineConfig {
     /// Physically best Delta T, fast frames (`API_FRAME_MODEL`).
     pub const DEFAULT: EngineConfig = EngineConfig { frames: API_FRAME_MODEL, delta_t: DeltaTModel::DEFAULT };
-    /// Delta T reproducing the Swiss oracle before 1950 (to ~0.006 s), for
-    /// routes that must keep historical charts unchanged.
+    /// Delta T of current Swiss Ephemeris (3.00 = JPL Horizons before 1955,
+    /// `DeltaTModel::SWISS_COMPAT`), for routes that show historical charts as Swiss-based
+    /// tools do.
     pub const SWISS_DELTA_T: EngineConfig =
         EngineConfig { frames: API_FRAME_MODEL, delta_t: DeltaTModel::SWISS_COMPAT };
+    /// Delta T reproducing Swiss Ephemeris 2.10 before 1950 (to ~0.006 s,
+    /// `DeltaTModel::SWISS2_COMPAT`); the Swiss 2.10 oracle tests use it.
+    pub const SWISS2_DELTA_T: EngineConfig =
+        EngineConfig { frames: API_FRAME_MODEL, delta_t: DeltaTModel::SWISS2_COMPAT };
     /// `SWISS_DELTA_T` plus the long-term sidereal time documented for Swiss Ephemeris
     /// (`SiderealTime::SwissLongTerm`) for ARMC/houses, topocentric places and events outside
     /// 1850–2050.
     pub const SWISS_TIME: EngineConfig = EngineConfig {
         frames: FrameModel { sidereal: crate::frames::SiderealTime::SwissLongTerm, ..API_FRAME_MODEL },
         delta_t: DeltaTModel::SWISS_COMPAT,
+    };
+    /// `SWISS_TIME` with Swiss Ephemeris 2.10's Delta T (`SWISS2_DELTA_T`).
+    pub const SWISS2_TIME: EngineConfig = EngineConfig {
+        frames: FrameModel { sidereal: crate::frames::SiderealTime::SwissLongTerm, ..API_FRAME_MODEL },
+        delta_t: DeltaTModel::SWISS2_COMPAT,
     };
 }
 

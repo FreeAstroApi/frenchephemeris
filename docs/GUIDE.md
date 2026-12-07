@@ -230,8 +230,9 @@ Delta T (TT − UT1) follows model FE-DT/2: Stephenson, Morrison, Hohenkerk and 
 2020 spline before 1955, USNO observed values from 1955, IERS Bulletin A predictions for
 the following year, then the last 10 years' rate with the long term acceleration
 ([TIME_FRAMES_REPORT.md §2](TIME_FRAMES_REPORT.md)). `open_default(swiss_delta_t=True)`
-uses the tidal acceleration that matches the DE441 Moon; `set_delta_t_userdef` and
-`set_tid_acc` override it per thread. UTC conversions use the IERS leap second table.
+uses JPL Horizons' Delta T instead before 1955, as Swiss Ephemeris 3 does, corrected to the
+DE441 Moon; `set_delta_t_userdef` and
+`set_tid_acc` override it per thread. UTC conversions use the IERS leap second table; there are no leap seconds after 2017 (CGPM 2026).
 
 ## 12. Minor body uncertainty
 

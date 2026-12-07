@@ -40,7 +40,7 @@ fn pack_path() -> Option<PathBuf> {
 /// The Python default engine: Swiss-compatible Delta T and long-term sidereal time.
 fn engine() -> Option<Engine> {
     match pack_path() {
-        Some(p) => Some(Engine::with_config(Pack::open(&p).expect("open pack"), EngineConfig::SWISS_TIME)),
+        Some(p) => Some(Engine::with_config(Pack::open(&p).expect("open pack"), EngineConfig::SWISS2_TIME)),
         None => {
             eprintln!("SKIP: no FEPK pack found (set FE_PACK)");
             None

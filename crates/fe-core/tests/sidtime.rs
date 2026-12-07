@@ -166,8 +166,8 @@ fn houses_long_term_vs_swiss() {
     };
     let fx = fixture();
     let cfgs = [
-        ("SWISS_DELTA_T (IAU ST)", EngineConfig::SWISS_DELTA_T),
-        ("SWISS_TIME (long-term ST)", EngineConfig::SWISS_TIME),
+        ("SWISS_DELTA_T (IAU ST)", EngineConfig::SWISS2_DELTA_T),
+        ("SWISS_TIME (long-term ST)", EngineConfig::SWISS2_TIME),
     ];
     let mut worst = vec![];
     for (name, cfg) in cfgs {

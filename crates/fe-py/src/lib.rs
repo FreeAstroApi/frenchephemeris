@@ -187,10 +187,10 @@ struct Engine {
 
 #[pymethods]
 impl Engine {
-    /// Delta T: by default the published SMH 2016 spline with the DE431
-    /// tidal correction, which keeps historical charts as Swiss-based tools
-    /// show them; `swiss_delta_t=False` selects the newer SMH 2020 addendum
-    /// (physically preferred, moves the Moon by up to ~0.03° before 1300).
+    /// Delta T: by default JPL Horizons' Delta T before 1955, corrected to the
+    /// DE441 Moon, which Swiss Ephemeris 3 also uses, so historical charts match
+    /// current Swiss-based tools; `swiss_delta_t=False` selects FE's own FE-DT/2
+    /// model (the same Addendum 2020 spline with another tidal reference).
     /// `extra_packs` adds packs such as `fepk-minor-v2.bin`
     /// (minor bodies: ids 15-20, 146199 Eris, 10433 Eros).
     /// `swiss_sidereal_time=True` selects the long-term sidereal time documented

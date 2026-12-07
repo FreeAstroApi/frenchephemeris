@@ -16,8 +16,11 @@
 //! * Before 1972-01-01 the input/output time is treated as UT1 (UTC with rubber seconds,
 //!   1961–1971, stayed within 0.1 s of UT1).
 //! * From 1972: TT = UTC + (TAI − UTC) + 32.184 s; UT1 = TT − ΔT.
-//! * If ΔT − (TAI − UTC) − 32.184 s > 1 s (a leap second the table does not know yet, i.e.
-//!   the future), the time is treated as UT1 so the error stays below 1 s.
+//! * No leap seconds after 2017: the CGPM decided in 2026 that none will be inserted, so
+//!   TT = UTC + 69.184 s for every later date and UT1 − UTC (DUT1) follows Delta T without
+//!   bound (about −6 s in 2050). Swiss Ephemeris 2 treated input as UT1 once
+//!   ΔT − (TAI − UTC) − 32.184 s exceeded 1 s (an unknown future leap second); Swiss
+//!   Ephemeris 3.00 dropped that rule (programmer's documentation §9.2), and so does this module.
 //! * A leap second is written 23:59:60.x on the day it is inserted; 60 ≤ s < 61 on any
 //!   other minute is an error.
 //!
@@ -60,7 +63,8 @@ pub const LEAP_SECONDS: [(f64, f64); 28] = [
 ];
 
 /// Identifies the leap-second table in diagnostics.
-pub const LEAP_SECONDS_SOURCE: &str = "IERS Bulletin C 72 (Leap_Second.dat, July 2026, expires 2027-06-28)";
+pub const LEAP_SECONDS_SOURCE: &str =
+    "IERS Bulletin C 72 (Leap_Second.dat, July 2026); no leap seconds after 2017 (CGPM 2026)";
 
 /// TT − TAI, seconds.
 pub const TT_MINUS_TAI: f64 = 32.184;
@@ -190,11 +194,7 @@ pub fn utc_to_jd(
     // TAI − UTC of the day (a leap second still counts with the old value).
     let tai_utc = tai_minus_utc(jd_day0);
     let tt = jd + (tai_utc + TT_MINUS_TAI) / 86400.0;
-    let ut = time::tt_to_ut_with(tt, dt);
-    if (tt - ut) * 86400.0 - tai_utc - TT_MINUS_TAI > 1.0 {
-        return Ok(as_ut1(jd));
-    }
-    Ok((tt, ut))
+    Ok((tt, time::tt_to_ut_with(tt, dt)))
 }
 
 /// JD TT → UTC (year, month, day, hour, min, sec); sec may be 60.x during a leap second.
@@ -212,9 +212,6 @@ pub fn jdet_to_utc(jd_tt: f64, cal: Calendar, dt: &DeltaTModel) -> (i32, i32, i3
     // Last table entry whose insertion instant (in TT, with its new value) is <= jd_tt.
     let i = LEAP_SECONDS.partition_point(|r| r.0 + (r.1 + TT_MINUS_TAI) / 86400.0 <= jd_tt) - 1;
     let (_, val) = LEAP_SECONDS[i];
-    if (jd_tt - ut) * 86400.0 - val - TT_MINUS_TAI > 1.0 {
-        return as_ut1();
-    }
     let mut leap = false;
     let mut utc = jd_tt - (val + TT_MINUS_TAI) / 86400.0;
     if let Some(&(next_jd, next_val)) = LEAP_SECONDS.get(i + 1) {
@@ -252,6 +249,20 @@ mod tests {
         let (tt2, _) = utc_to_jd(2017, 1, 1, 0, 0, 0.0, Calendar::Gregorian, &m).unwrap();
         assert!(((tt2 - tt) * 86400.0 - 0.5).abs() < 1e-4);
         assert!(utc_to_jd(2015, 6, 29, 23, 59, 60.0, Calendar::Gregorian, &m).is_err());
+    }
+
+    #[test]
+    fn future_utc_is_not_ut1() {
+        // 2050: |DUT1| is several seconds; UTC stays TT − 69.184 s, never UT1.
+        let m = DeltaTModel::SWISS_COMPAT;
+        let (tt, ut1) = utc_to_jd(2050, 6, 15, 12, 30, 0.0, Calendar::Gregorian, &m).unwrap();
+        let jd_utc = time::julday(2050, 6, 15, 12.5, Calendar::Gregorian);
+        assert!(((tt - jd_utc) * 86400.0 - 69.184).abs() < 1e-4);
+        assert!(((tt - ut1) * 86400.0 - time::delta_t_seconds_with(ut1, &m)).abs() < 1e-4);
+        assert!((jd_utc - ut1) * 86400.0 > 1.0, "DUT1 should exceed 1 s by 2050 in FE's model");
+        let (y, mo, d, h, mi, s) = jdet_to_utc(tt, Calendar::Gregorian, &m);
+        assert_eq!((y, mo, d, h, mi), (2050, 6, 15, 12, 30));
+        assert!(s.abs() < 1e-4 || (s - 60.0).abs() < 1e-4, "{s}");
     }
 
     #[test]

@@ -73,12 +73,13 @@ Max |FrenchEphemeris − Swiss|, arcsec, 200 random charts per era, Python defau
 
 No sign or retrograde flips in 8,400 samples. What made historical charts match:
 
-1. **Delta T** (default `swiss_delta_t=True`): SMH 2016 spline corrected to the DE441 lunar
-   tidal acceleration −25.936″/cy² (JPL Horizons / Giorgini, quoted in Swiss's programmer
-   docs) — physically consistent with the DE441 Moon we use, and what Swiss applies inside
-   charts before 1800. (Swiss's bare `swe_deltat` call reports −25.80-based values until a
-   pre-1800 planet is computed — another call-history dependence.) The newer SMH 2020
-   spline remains available (`swiss_delta_t=False`).
+1. **Delta T** (default `swiss_delta_t=True`): since 2026-12-07, JPL Horizons' Delta T,
+   which Swiss Ephemeris 3.00 adopted (`DeltaTModel::HORIZONS`: Addendum 2020 spline with
+   the calendar year as argument, Horizons' formula before −720, corrected to the DE441 Moon
+   −25.936″/cy²; matches Horizons to 0.04 s, TIME_FRAMES_REPORT §2). The tables below were
+   measured with the Swiss 2.10 model, still available as `DeltaTModel::SWISS2_COMPAT`
+   (SMH 2016 spline corrected to −25.936, what Swiss 2.10 applies inside charts before 1800).
+   FE-DT/2 remains available (`swiss_delta_t=False`).
 2. **Sidereal time outside 1850–2050** (default `swiss_sidereal_time=True`): the method
    Swiss documents (swisseph.htm §6.1: Simon et al. 1994 mean Sun on Vondrák 2011
    precession), implemented from the publications, with Delta T at the DE431 tidal value
